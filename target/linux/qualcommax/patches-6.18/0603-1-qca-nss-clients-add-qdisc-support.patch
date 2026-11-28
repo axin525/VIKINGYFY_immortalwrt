@@ -334,7 +334,7 @@
  
  struct Qdisc *qdisc_lookup_rcu(struct net_device *dev, u32 handle)
  {
-@@ -2518,4 +2519,26 @@ static int __init pktsched_init(void)
+@@ -2544,4 +2545,26 @@ static int __init pktsched_init(void)
  	return 0;
  }
  
@@ -363,9 +363,9 @@
  subsys_initcall(pktsched_init);
 --- a/net/sched/sch_generic.c
 +++ b/net/sched/sch_generic.c
-@@ -1091,6 +1091,7 @@ static void __qdisc_destroy(struct Qdisc
+@@ -1110,6 +1110,7 @@ static void __qdisc_destroy(struct Qdisc
  
- 	call_rcu(&qdisc->rcu, qdisc_free_cb);
+ 	qdisc_free_rcu(qdisc);
  }
 +EXPORT_SYMBOL(qdisc_destroy);
  
@@ -381,7 +381,7 @@
  	u32			limit;
  	const struct Qdisc_ops	*ops;
  	struct qdisc_size_table	__rcu *stab;
-@@ -782,6 +783,42 @@ static inline bool skb_skip_tc_classify(
+@@ -783,6 +784,42 @@ static inline bool skb_skip_tc_classify(
  	return false;
  }
  
@@ -424,7 +424,7 @@
  /* Reset all TX qdiscs greater than index of a device.  */
  static inline void qdisc_reset_all_tx_gt(struct net_device *dev, unsigned int i)
  {
-@@ -1427,4 +1464,9 @@ static inline void qdisc_synchronize(con
+@@ -1433,4 +1470,9 @@ static inline void qdisc_synchronize(con
  		msleep(1);
  }
  

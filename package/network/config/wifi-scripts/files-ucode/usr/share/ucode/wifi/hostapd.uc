@@ -14,8 +14,6 @@ import * as fs from 'fs';
 const NL80211_EXT_FEATURE_ENABLE_FTM_RESPONDER = 33;
 const NL80211_EXT_FEATURE_RADAR_BACKGROUND = 61;
 
-const WLAN_CIPHER_SUITE_GCMP_256 = 0x000fac09;
-
 let phy_features = {};
 let phy_capabilities = {};
 
@@ -32,8 +30,10 @@ function set_device_defaults(config) {
 	/* validate band */
 	if (config.band == '2g')
 		config.hw_mode = 'g';
-	else if (config.band in [ '5g', '6g', '60g' ])
+	else if (config.band in [ '5g', '6g' ])
 		config.hw_mode = 'a';
+	else if (config.band == '60g')
+		config.hw_mode = 'ad';
 	else
 		switch (config.hw_mode) {
 		case 'a':
@@ -137,13 +137,6 @@ function device_cell_density_append(config) {
 			break;
 		}
 	}
-}
-
-function device_rates(config) {
-	for (let key in [ 'supported_rates', 'basic_rates' ])
-		config[key] = map(config[key], x => x / 100);
-
-	append_vars(config, [ 'beacon_rate', 'supported_rates', 'basic_rates' ]);
 }
 
 function device_htmode_append(config) {
@@ -321,7 +314,7 @@ function device_htmode_append(config) {
 		set_default(config, 'tx_queue_data2_burst', '2.0');
 
 		let vht_capab = phy_capabilities.vht_capa;
-		
+
 		config.vht_capab = '';
 		if (vht_capab & 0x10 && config.rxldpc)
 			config.vht_capab += '[RXLDPC]';
@@ -474,7 +467,7 @@ function device_htmode_append(config) {
 }
 
 function device_extended_features(data, flag) {
-	return !!(data[flag / 8] | (1 << (flag % 8)));
+	return !!(data[flag / 8] & (1 << (flag % 8)));
 }
 
 function device_capabilities(config) {
@@ -498,7 +491,7 @@ function device_capabilities(config) {
 
 	phy_features.ftm_responder = device_extended_features(phy.extended_features, NL80211_EXT_FEATURE_ENABLE_FTM_RESPONDER);
 	phy_features.radar_background = device_extended_features(phy.extended_features, NL80211_EXT_FEATURE_RADAR_BACKGROUND);
-	phy_features.cipher_gcmp256 = WLAN_CIPHER_SUITE_GCMP_256 in (phy.cipher_suites ?? []);
+	phy_features.cipher_gcmp256 = iface.phy_cipher_gcmp256(phy);
 }
 
 function generate(config) {
@@ -516,8 +509,6 @@ function generate(config) {
 	device_country_code(config);
 
 	device_cell_density_append(config);
-
-	device_rates(config);
 
 	/* beacon */
 	append_vars(config, [ 'beacon_int', 'beacon_rate', 'rnr_beacon' ]);
@@ -569,8 +560,13 @@ let iface_idx = 0;
 function setup_interface(interface, data, config, vlans, stas, phy_features, fixup) {
 	config = { ...config, fixup };
 
-	config.idx = iface_idx++;
-	ap.generate(interface, data, config, vlans, stas, phy_features);
+	/* idx 0 writes the `interface=` line, so a BSS left out keeps its idx */
+	config.idx = iface_idx;
+	if (!ap.bss_add(interface, data, config, vlans, stas, phy_features))
+		return false;
+
+	iface_idx++;
+	return true;
 }
 
 export function setup(data) {
@@ -589,6 +585,10 @@ export function setup(data) {
 		append('\n#num_global_macaddr', data.config.num_global_macaddr);
 	if (data.config.macaddr_base)
 		append('\n#macaddr_base', data.config.macaddr_base);
+	if (data.config.frequency)
+		append('\n#frequency', data.config.frequency);
+	if (data.channel_follow)
+		append('\n#channel_follow', 1);
 
 	let has_ap;
 	for (let k, interface in data.interfaces) {
@@ -598,9 +598,10 @@ export function setup(data) {
 		interface.config.network_bridge = interface.bridge;
 		interface.config.network_ifname = interface['bridge-ifname'];
 
-		let owe = interface.config.encryption == 'owe' && interface.config.owe_transition;
+		let owe = ap.owe_transition(interface.config, data.config.band);
 
-		setup_interface(k, data, interface.config, interface.vlans, interface.stas, phy_features, owe ? 'owe' : null );
+		if (!setup_interface(k, data, interface.config, interface.vlans, interface.stas, phy_features, owe ? 'owe' : null))
+			continue;
 		if (owe)
 			setup_interface(k, data, interface.config, interface.vlans, interface.stas, phy_features, 'owe-transition');
 		has_ap = true;

@@ -167,7 +167,93 @@
 	};
 };
 
-&blsp1_spi1 {
+&tlmm {
+
+	linksys301w_mdio_pins: mdio-state {
+		mdc-pins {
+			pins = "gpio68";
+			function = "mdc";
+			drive-strength = <8>;
+			bias-pull-up;
+		};
+
+		mdio-pins {
+			pins = "gpio69";
+			function = "mdio";
+			drive-strength = <8>;
+			bias-pull-up;
+		};
+	};
+
+	button_pins: button-state {
+		wps-pins {
+			pins = "gpio57";
+			function = "gpio";
+			drive-strength = <8>;
+			bias-pull-up;
+		};
+
+		rst-pins {
+			pins = "gpio67";
+			function = "gpio";
+			drive-strength = <8>;
+			bias-pull-up;
+		};
+	};
+
+	leds_pins: leds-state {
+		pins = "gpio1", "gpio3", "gpio4", "gpio6", "gpio7", "gpio8",
+		       "gpio11", "gpio12", "gpio13", "gpio14", "gpio15", "gpio42",
+		       "gpio51", "gpio52", "gpio54", "gpio56";
+		function = "gpio";
+		drive-strength = <8>;
+		bias-pull-down;
+	};
+};
+
+&blsp1_uart5 {
+	status = "okay";
+};
+
+&prng {
+	status = "okay";
+};
+
+&ssphy_0 {
+	status = "okay";
+};
+
+&qusb_phy_0 {
+	status = "okay";
+};
+
+&ssphy_1 {
+	status = "okay";
+};
+
+&qusb_phy_1 {
+	status = "okay";
+};
+
+&usb_0 {
+	dr_mode = "host";
+
+	status = "okay";
+};
+
+&usb_1 {
+	dr_mode = "host";
+
+	status = "okay";
+};
+
+&qpic_bam {
+	status = "okay";
+};
+
+&blsp1_spi1 { /* BLSP1 QUP1 */
+	pinctrl-0 = <&spi_0_pins>;
+	pinctrl-names = "default";
 	status = "okay";
 
 	flash@0 {
@@ -176,72 +262,50 @@
 		reg = <0>;
 
 		partitions {
-			compatible = "fixed-partitions";
-			#address-cells = <1>;
-			#size-cells = <1>;
+			compatible = "qcom,smem-part";
+			qcom,smem-flash-id = <0>;
 
-			partition@0 {
-				label = "0:sbl1";
-				reg = <0x0 0x50000>;
-				read-only;
-			};
-
-			partition@50000 {
-				label = "0:mibib";
-				reg = <0x50000 0x10000>;
-				read-only;
-			};
-
-			partition@60000 {
-				label = "0:qsee";
-				reg = <0x60000 0x180000>;
-				read-only;
-			};
-
-			partition@1e0000 {
-				label = "0:devcfg";
-				reg = <0x1e0000 0x10000>;
-				read-only;
-			};
-
-			partition@1f0000 {
-				label = "0:apdp";
-				reg = <0x1f0000 0x10000>;
-				read-only;
-			};
-
-			partition@200000 {
-				label = "0:rpm";
-				reg = <0x200000 0x40000>;
-				read-only;
-			};
-
-			partition@240000 {
-				label = "0:cdt";
-				reg = <0x240000 0x10000>;
-				read-only;
-			};
-
-			partition@250000 {
-				label = "0:appsblenv";
-				reg = <0x250000 0x20000>;
-			};
-
-			partition@270000 {
-				label = "0:appsbl";
-				reg = <0x250000 0x100000>;
-				read-only;
-			};
-
-			partition@370000 {
+			partition-0-art {
 				label = "0:art";
-				reg = <0x370000 0x40000>;
 				read-only;
+
+				nvmem-layout {
+					compatible = "fixed-layout";
+					#address-cells = <1>;
+					#size-cells = <1>;
+
+					macaddr_lan4: macaddr@0 {
+						reg = <0x0 0x6>;
+					};
+
+					macaddr_lan3: macaddr@6 {
+						reg = <0x6 0x6>;
+					};
+
+					macaddr_lan2: macaddr@c {
+						reg = <0xc 0x6>;
+					};
+
+					macaddr_lan1: macaddr@12 {
+						reg = <0x12 0x6>;
+					};
+
+					macaddr_10g_1: macaddr@18 {
+						reg = <0x18 0x6>;
+					};
+
+					macaddr_10g_2: macaddr@1e {
+						reg = <0x1e 0x6>;
+					};
+
+					caldata: calibration@0x1000 {
+						reg = <0x1000 0x20000>;
+					};
+				};
 			};
 
-			partition@3b0000 {
+			partition-0-ethphyfw1 {
 				label = "0:ethphyfw1";
-				reg = <0x3b0000 0x80000>;
 
 				nvmem-layout {
 					compatible = "fixed-layout";
@@ -254,9 +318,8 @@
 				};
 			};
 
-			partition@430000 {
+			partition-0-ethphyfw2 {
 				label = "0:ethphyfw2";
-				reg = <0x430000 0x80000>;
 
 				nvmem-layout {
 					compatible = "fixed-layout";
@@ -268,11 +331,6 @@
 					};
 				};
 			};
-
-			partition@4b0000 {
-				label = "reserved";
-				reg = <0x4b0000 0x350000>;
-			};
 		};
 	};
 };
@@ -280,7 +338,7 @@
 &mdio {
 	status = "okay";
 
-	pinctrl-0 = <&mdio_pins>;
+	pinctrl-0 = <&linksys301w_mdio_pins>;
 	pinctrl-names = "default";
 	reset-gpios = <&tlmm 37 GPIO_ACTIVE_LOW>;
 
@@ -288,6 +346,8 @@
 		compatible ="ethernet-phy-ieee802.3-c45";
 		reg = <0>;
 		reset-gpios = <&tlmm 44 GPIO_ACTIVE_LOW>;
+		reset-assert-us = <100000>;
+		reset-deassert-us = <250000>;
 		firmware-name = "marvell/AQR-G4_v5.4.C-AQR_CIG_WF-1945_0x0_ID44778_VER1630.cld";
 		nvmem-cell-names = "firmware";
 		nvmem-cells = <&aqr0_fw>;
@@ -297,6 +357,8 @@
 		compatible ="ethernet-phy-ieee802.3-c45";
 		reg = <8>;
 		reset-gpios = <&tlmm 59 GPIO_ACTIVE_LOW>;
+		reset-assert-us = <100000>;
+		reset-deassert-us = <250000>;
 		firmware-name = "marvell/AQR-G4_v5.4.C-AQR_CIG_WF-1945_0x8_ID44776_VER1630.cld";
 		nvmem-cell-names = "firmware";
 		nvmem-cells = <&aqr1_fw>;
@@ -399,6 +461,8 @@
 	phy-mode = "qsgmii";
 	phy-handle = <&qca8075_16>;
 	label = "lan4";
+	nvmem-cells = <&macaddr_lan4>;
+	nvmem-cell-names = "mac-address";
 };
 
 &dp2 {
@@ -406,6 +470,8 @@
 	phy-mode = "qsgmii";
 	phy-handle = <&qca8075_17>;
 	label = "lan3";
+	nvmem-cells = <&macaddr_lan3>;
+	nvmem-cell-names = "mac-address";
 };
 
 &dp3 {
@@ -413,6 +479,8 @@
 	phy-mode = "qsgmii";
 	phy-handle = <&qca8075_18>;
 	label = "lan2";
+	nvmem-cells = <&macaddr_lan2>;
+	nvmem-cell-names = "mac-address";
 };
 
 &dp4 {
@@ -420,22 +488,30 @@
 	phy-mode = "qsgmii";
 	phy-handle = <&qca8075_19>;
 	label = "lan1";
+	nvmem-cells = <&macaddr_lan1>;
+	nvmem-cell-names = "mac-address";
 };
 
 &dp5_syn {
 	status = "okay";
 	phy-handle = <&aqr113c_8>;
 	label = "10g-1";
+	nvmem-cells = <&macaddr_10g_1>;
+	nvmem-cell-names = "mac-address";
 };
 
 &dp6_syn {
 	status = "okay";
 	phy-handle = <&aqr113c_0>;
 	label = "10g-2";
+	nvmem-cells = <&macaddr_10g_2>;
+	nvmem-cell-names = "mac-address";
 };
 
 &wifi {
 	status = "okay";
 	qcom,ath11k-fw-memory-mode = <1>;
 	qcom,ath11k-calibration-variant = "QNAP-301w";
+	nvmem-cell-names = "calibration";
+	nvmem-cells = <&caldata>;
 };

@@ -381,14 +381,6 @@ to suit the TP-Link Deco X80-5G target */
 	status = "okay";
 };
 
-&cryptobam {
-	status = "okay";
-};
-
-&crypto {
-	status = "okay";
-};
-
 &prng {
 	status = "okay";
 };
@@ -422,6 +414,8 @@ to suit the TP-Link Deco X80-5G target */
 };
 
 &usb_0 {
+	dr_mode = "host";
+
 	status = "okay";
 };
 
